@@ -744,7 +744,20 @@ class B2BRegistrationController extends Controller
     private function getCountryCodeByName(?string $name): string
     {
         if (!$name) return 'US';
-        $name = strtolower(trim($name));
+        $normalized = strtolower(trim($name));
+
+        if (Storage::exists('locations/countries.json')) {
+            $countries = json_decode(Storage::get('locations/countries.json'), true) ?: [];
+            foreach ($countries as $country) {
+                if (
+                    strtolower(trim((string) ($country['name'] ?? ''))) === $normalized
+                    || strtolower(trim((string) ($country['isoCode'] ?? ''))) === $normalized
+                ) {
+                    return strtoupper((string) $country['isoCode']);
+                }
+            }
+        }
+
         $map = [
             'united states' => 'US',
             'united states of america' => 'US',
@@ -757,16 +770,31 @@ class B2BRegistrationController extends Controller
             'uk' => 'GB',
             'gb' => 'GB'
         ];
-        return $map[$name] ?? strtoupper(substr($name, 0, 2));
+        return $map[$normalized] ?? strtoupper(substr($normalized, 0, 2));
     }
 
     private function getProvinceCodeByName(?string $province, ?string $country): ?string
     {
         if (!$province) return null;
-        $province = strtolower(trim($province));
-        $country = strtolower(trim($country ?? ''));
+        $normalizedProvince = strtolower(trim($province));
+        $countryCode = $this->getCountryCodeByName($country);
 
-        if ($country === 'united states' || $country === 'us' || $country === 'united states of america') {
+        if (Storage::exists('locations/states.json')) {
+            $states = json_decode(Storage::get('locations/states.json'), true) ?: [];
+            foreach ($states as $state) {
+                if (strtoupper((string) ($state['countryCode'] ?? '')) !== $countryCode) {
+                    continue;
+                }
+                if (
+                    strtolower(trim((string) ($state['name'] ?? ''))) === $normalizedProvince
+                    || strtolower(trim((string) ($state['isoCode'] ?? ''))) === $normalizedProvince
+                ) {
+                    return strtoupper((string) $state['isoCode']);
+                }
+            }
+        }
+
+        if ($countryCode === 'US') {
             $states = [
                 'alabama' => 'AL', 'alaska' => 'AK', 'arizona' => 'AZ', 'arkansas' => 'AR', 'california' => 'CA',
                 'colorado' => 'CO', 'connecticut' => 'CT', 'delaware' => 'DE', 'florida' => 'FL', 'georgia' => 'GA',
@@ -779,19 +807,19 @@ class B2BRegistrationController extends Controller
                 'south dakota' => 'SD', 'tennessee' => 'TN', 'texas' => 'TX', 'utah' => 'UT', 'vermont' => 'VT',
                 'virginia' => 'VA', 'washington' => 'WA', 'west virginia' => 'WV', 'wisconsin' => 'WI', 'wyoming' => 'WY'
             ];
-            return $states[$province] ?? strtoupper(substr($province, 0, 2));
+            return $states[$normalizedProvince] ?? null;
         }
 
-        if ($country === 'canada' || $country === 'ca') {
+        if ($countryCode === 'CA') {
             $provinces = [
                 'ontario' => 'ON', 'quebec' => 'QC', 'nova scotia' => 'NS', 'new brunswick' => 'NB',
                 'manitoba' => 'MB', 'british columbia' => 'BC', 'prince edward island' => 'PE', 'saskatchewan' => 'SK',
                 'alberta' => 'AB', 'newfoundland and labrador' => 'NL', 'newfoundland' => 'NL', 'labrador' => 'NL'
             ];
-            return $provinces[$province] ?? strtoupper(substr($province, 0, 2));
+            return $provinces[$normalizedProvince] ?? null;
         }
 
-        return strtoupper(substr($province, 0, 2));
+        return null;
     }
 
     /**

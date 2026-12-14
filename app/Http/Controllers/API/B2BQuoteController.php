@@ -111,10 +111,10 @@ class B2BQuoteController extends Controller
             $validated = $request->validate([
                 'shop_domain' => 'nullable|string',
                 'product_name' => 'required_without:items|string',
-                'original_price' => 'required_without:items|numeric',
-                'quoted_price' => 'required_without:items|numeric',
+                'original_price' => 'required_without:items|numeric|min:0',
+                'quoted_price' => 'required_without:items|numeric|min:0',
                 'quantity' => 'required_without:items|integer|min:1',
-                'subtotal' => 'required_without:items|numeric',
+                'subtotal' => 'required_without:items|numeric|min:0',
                 'customer_name' => 'required|string',
                 'customer_email' => 'required|email',
                 'company_name' => 'required|string',
@@ -127,8 +127,8 @@ class B2BQuoteController extends Controller
                 // Multi-item quotes support
                 'items' => 'nullable|array',
                 'items.*.product_name' => 'required_with:items|string',
-                'items.*.original_price' => 'required_with:items|numeric',
-                'items.*.quoted_price' => 'required_with:items|numeric',
+                'items.*.original_price' => 'required_with:items|numeric|min:0',
+                'items.*.quoted_price' => 'required_with:items|numeric|min:0',
                 'items.*.quantity' => 'required_with:items|integer|min:1',
                 'items.*.image_url' => 'nullable|string',
             ]);
@@ -388,9 +388,9 @@ class B2BQuoteController extends Controller
             }
 
             $validated = $request->validate([
-                'quoted_price' => 'nullable|numeric',
+                'quoted_price' => 'nullable|numeric|min:0',
                 'quantity' => 'nullable|integer|min:1',
-                'subtotal' => 'nullable|numeric',
+                'subtotal' => 'nullable|numeric|min:0',
                 'apply_to_future_orders' => 'nullable|boolean',
                 'expiration_date' => 'nullable|date_format:Y-m-d',
                 'status' => 'nullable|string',
@@ -398,7 +398,7 @@ class B2BQuoteController extends Controller
                 // Multi-item updates support
                 'items' => 'nullable|array',
                 'items.*.id' => 'required_with:items',
-                'items.*.quoted_price' => 'required_with:items|numeric',
+                'items.*.quoted_price' => 'required_with:items|numeric|min:0',
                 'items.*.quantity' => 'required_with:items|integer|min:1',
             ]);
 
@@ -423,14 +423,18 @@ class B2BQuoteController extends Controller
                     }
                 }
                 
-                // Update parent fields with new sums
-                $quote->update([
+                // Update parent fields with new sums (sync quoted_price for single-item quotes)
+                $parentUpdate = [
                     'quantity' => $totalQty,
                     'subtotal' => $totalSubtotal,
                     'apply_to_future_orders' => $validated['apply_to_future_orders'] ?? $quote->apply_to_future_orders,
                     'expiration_date' => $validated['expiration_date'] ?? $quote->expiration_date,
                     'status' => $validated['status'] ?? $quote->status
-                ]);
+                ];
+                if (count($request->input('items')) === 1) {
+                    $parentUpdate['quoted_price'] = $request->input('items')[0]['quoted_price'];
+                }
+                $quote->update($parentUpdate);
             } else {
                 // Backward compatibility for single product quotes
                 $quote->update($validated);

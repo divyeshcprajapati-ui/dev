@@ -4,7 +4,7 @@
   window.B2B_I18N = {
     async load(apiBase, shopDomain, locale, section) {
       const cleanLocale = (locale || 'en').toLowerCase().split('-')[0];
-      if (!apiBase || !shopDomain || cleanLocale === 'en') return {};
+      if (!apiBase || !shopDomain) return {};
       const cacheKey = `b2b_i18n_${shopDomain}_${cleanLocale}`;
       try {
         const cached = sessionStorage.getItem(cacheKey);

@@ -39,3 +39,8 @@ redirect_urls = [
   "https://onshore-embezzle-skinny.ngrok-free.dev/auth/shopify/callback",
   "https://onshore-embezzle-skinny.ngrok-free.dev/billing/shopify/callback"
 ]
+
+[network_access]
+allowed_sources = [
+  "https://onshore-embezzle-skinny.ngrok-free.dev"
+]

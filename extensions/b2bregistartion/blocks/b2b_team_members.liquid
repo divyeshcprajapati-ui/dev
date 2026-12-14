@@ -34,6 +34,10 @@
 
   let activeCompanyName = '';
 
+  function escHtml(str) {
+    return String(str ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
   function setStatus(msg, isError) {
     const el = document.getElementById('b2b-team-status');
     el.style.display = 'block';
@@ -68,7 +72,7 @@
 
       el.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:14px;">
         <thead><tr style="border-bottom:2px solid #f1f5f9;text-align:left;color:#64748b;"><th style="padding:8px;">Name</th><th style="padding:8px;">Email</th><th style="padding:8px;">Role</th><th style="padding:8px;">Status</th></tr></thead>
-        <tbody>${members.map(m => `<tr style="border-bottom:1px solid #f1f5f9;"><td style="padding:10px 8px;font-weight:600;color:#111827;">${m.name}</td><td style="padding:10px 8px;">${m.email}</td><td style="padding:10px 8px;"><strong>${m.role}</strong></td><td style="padding:10px 8px;color:#008060;">${m.status}</td></tr>`).join('')}</tbody>
+        <tbody>${members.map(m => `<tr style="border-bottom:1px solid #f1f5f9;"><td style="padding:10px 8px;font-weight:600;color:#111827;">${escHtml(m.name)}</td><td style="padding:10px 8px;">${escHtml(m.email)}</td><td style="padding:10px 8px;"><strong>${escHtml(m.role)}</strong></td><td style="padding:10px 8px;color:#008060;">${escHtml(m.status)}</td></tr>`).join('')}</tbody>
       </table>`;
     } catch (_) {
       document.getElementById('b2b-team-container').innerHTML = '<p style="color:#991b1b;">Unable to load team directory.</p>';

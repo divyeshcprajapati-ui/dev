@@ -32,6 +32,7 @@ class B2BApplication extends Model
         'phone',
         'address',
         'city',
+        'province',
         'zip',
         'country',
         'business_document_path',

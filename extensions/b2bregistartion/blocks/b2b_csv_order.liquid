@@ -29,6 +29,10 @@
     });
   }
 
+  function escHtml(str) {
+    return String(str ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
   function setStatus(msg, isError) {
     const el = document.getElementById('b2b-csv-status');
     el.style.display = 'block';
@@ -67,9 +71,9 @@
           <thead><tr style="border-bottom:2px solid #f1f5f9;text-align:left;color:#64748b;"><th style="padding:8px;">SKU</th><th style="padding:8px;">Product</th><th style="padding:8px;">Qty</th><th style="padding:8px;">Status</th></tr></thead>
           <tbody>${rows.map(r => `
             <tr style="border-bottom:1px solid #f1f5f9;">
-              <td style="padding:8px;">${r.requested_sku}</td>
-              <td style="padding:8px;">${r.found ? r.product_title : '—'}</td>
-              <td style="padding:8px;">${r.quantity}</td>
+              <td style="padding:8px;">${escHtml(r.requested_sku)}</td>
+              <td style="padding:8px;">${r.found ? escHtml(r.product_title) : '—'}</td>
+              <td style="padding:8px;">${Number(r.quantity)}</td>
               <td style="padding:8px;color:${r.found ? '#166534' : '#991b1b'};font-weight:600;">${r.found ? 'Valid ($' + Number(r.price).toFixed(2) + ')' : 'Not Found'}</td>
             </tr>`).join('')}
           </tbody>

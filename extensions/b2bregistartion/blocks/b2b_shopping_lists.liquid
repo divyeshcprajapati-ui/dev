@@ -26,6 +26,10 @@
   let i18n = {};
   if (!customerEmail) return;
 
+  function escHtml(str) {
+    return String(str ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
   function setStatus(msg, isError) {
     const el = document.getElementById('b2b-sl-status');
     el.style.display = 'block';
@@ -52,14 +56,14 @@
       container.innerHTML = lists.map(l => `
         <div style="border:1px solid #e2e8f0;border-radius:10px;padding:16px;margin-bottom:12px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-            <div><strong style="font-size:16px;color:#111827;">${l.name}</strong> <span style="margin-left:8px;padding:3px 10px;border-radius:99px;font-size:12px;background:#f1f5f9;font-weight:600;">${l.status}</span></div>
+            <div><strong style="font-size:16px;color:#111827;">${escHtml(l.name)}</strong> <span style="margin-left:8px;padding:3px 10px;border-radius:99px;font-size:12px;background:#f1f5f9;font-weight:600;">${escHtml(l.status)}</span></div>
             <div style="display:flex;gap:8px;">
-              ${l.status === 'Draft' ? `<button type="button" data-submit="${l.id}" style="padding:6px 12px;background:#111827;color:#fff;border:none;border-radius:6px;cursor:pointer;">${i18n.submit_approval || 'Submit for Approval'}</button>` : ''}
-              <button type="button" data-cart='${JSON.stringify((l.items || []).filter(i => i.variant_id).map(i => ({ id: Number(i.variant_id), quantity: i.quantity })))}' style="padding:6px 12px;background:#008060;color:#fff;border:none;border-radius:6px;cursor:pointer;">${i18n.add_list_to_cart || 'Add to Cart'}</button>
-              ${l.status === 'Draft' ? `<button type="button" data-delete="${l.id}" style="padding:6px 12px;background:#fee2e2;color:#991b1b;border:none;border-radius:6px;cursor:pointer;">Delete</button>` : ''}
+              ${l.status === 'Draft' ? `<button type="button" data-submit="${Number(l.id)}" style="padding:6px 12px;background:#111827;color:#fff;border:none;border-radius:6px;cursor:pointer;">${escHtml(i18n.submit_approval || 'Submit for Approval')}</button>` : ''}
+              <button type="button" data-cart='${JSON.stringify((l.items || []).filter(i => i.variant_id).map(i => ({ id: Number(i.variant_id), quantity: Number(i.quantity) })))}' style="padding:6px 12px;background:#008060;color:#fff;border:none;border-radius:6px;cursor:pointer;">${escHtml(i18n.add_list_to_cart || 'Add to Cart')}</button>
+              ${l.status === 'Draft' ? `<button type="button" data-delete="${Number(l.id)}" style="padding:6px 12px;background:#fee2e2;color:#991b1b;border:none;border-radius:6px;cursor:pointer;">Delete</button>` : ''}
             </div>
           </div>
-          <div style="margin-top:8px;font-size:13px;color:#475569;">${(l.items || []).map(i => `${i.product_title} × ${i.quantity}`).join(' • ') || 'No items'}</div>
+          <div style="margin-top:8px;font-size:13px;color:#475569;">${(l.items || []).map(i => `${escHtml(i.product_title)} × ${Number(i.quantity)}`).join(' • ') || 'No items'}</div>
         </div>
       `).join('');
 
@@ -95,7 +99,12 @@
           const items = JSON.parse(this.dataset.cart || '[]');
           if (!items.length) { setStatus('No cart-ready variants in this list.', true); return; }
           const r = await fetch('/cart/add.js', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) });
-          if (r.ok) window.location.href = '/cart';
+          if (r.ok) {
+            window.location.href = '/cart';
+          } else {
+            const errData = await r.json().catch(() => ({}));
+            setStatus(errData.description || errData.message || 'Some items in this list could not be added to cart.', true);
+          }
         });
       });
     } catch (e) {

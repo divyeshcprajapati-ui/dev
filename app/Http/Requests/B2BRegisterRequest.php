@@ -77,6 +77,8 @@ class B2BRegisterRequest extends FormRequest
             'phone'           => 'nullable|string|max:50',
             'address'         => 'required|string|max:255',
             'city'            => 'required|string|max:100',
+            'state'           => 'nullable|string|max:100',
+            'province'        => 'nullable|string|max:100',
             'zip'             => 'required|string|max:20',
             'country'         => 'required|string|max:100',
             'businessDocument'=> 'nullable|file|mimes:pdf,png,jpeg,jpg|max:10240', // 10MB limit

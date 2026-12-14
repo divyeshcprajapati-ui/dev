@@ -9,6 +9,7 @@ use App\Services\B2BNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Exception;
 use App\Traits\HasShopifyApi;
 
@@ -181,13 +182,13 @@ class B2BQuoteController extends Controller
                     ];
                 }
             } else {
-                $subtotal = $validated['subtotal'];
+                $subtotal = (float) $validated['quoted_price'] * (int) $validated['quantity'];
                 $itemsData[] = [
                     'product_name' => $validated['product_name'],
                     'original_price' => $validated['original_price'],
                     'quoted_price' => $validated['quoted_price'],
                     'quantity' => $validated['quantity'],
-                    'subtotal' => $validated['subtotal'],
+                    'subtotal' => $subtotal,
                     'image_url' => $validated['image_url'] ?? null
                 ];
             }
@@ -200,7 +201,7 @@ class B2BQuoteController extends Controller
             }
 
             // Create parent B2B Quote
-            $nextId = (B2BQuote::max('id') ?? 0) + 1;
+            $nextId = ($shopDomain ? B2BQuote::where('shop_domain', $shopDomain)->count() : B2BQuote::count()) + 1;
             
             // Format parent fields for backwards compatibility with single product UI
             $firstItem = $itemsData[0];
@@ -285,6 +286,8 @@ class B2BQuoteController extends Controller
                 'message' => 'Quote request submitted successfully.',
                 'data' => $quote->load('items')
             ], 200);
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (Exception $e) {
             Log::error('Error creating quote: ' . $e->getMessage());
             return response()->json([
@@ -444,6 +447,8 @@ class B2BQuoteController extends Controller
                 'message' => 'Quote updated successfully.',
                 'data' => $quote->load('items')
             ]);
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (Exception $e) {
             Log::error("Error updating quote ID {$id}: " . $e->getMessage());
             return response()->json([

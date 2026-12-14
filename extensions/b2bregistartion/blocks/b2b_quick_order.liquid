@@ -47,6 +47,10 @@
     });
   }
 
+  function escHtml(str) {
+    return String(str ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
   function setStatus(msg, isError) {
     const el = document.getElementById('b2b-qo-status');
     el.style.display = 'block';
@@ -63,10 +67,10 @@
     }
     tbody.innerHTML = selectedItems.map((item, idx) => `
       <tr style="border-bottom:1px solid #f1f5f9;">
-        <td style="padding:8px;">${item.sku || '—'}</td>
-        <td style="padding:8px;">${item.product_title}</td>
+        <td style="padding:8px;">${escHtml(item.sku || '—')}</td>
+        <td style="padding:8px;">${escHtml(item.product_title)}</td>
         <td style="padding:8px;">$${Number(item.price).toFixed(2)}</td>
-        <td style="padding:8px;"><input type="number" min="1" value="${item.quantity}" data-idx="${idx}" class="b2b-qo-qty" style="width:72px;padding:6px;border:1px solid #cbd5e1;border-radius:6px;"></td>
+        <td style="padding:8px;"><input type="number" min="1" value="${Number(item.quantity)}" data-idx="${idx}" class="b2b-qo-qty" style="width:72px;padding:6px;border:1px solid #cbd5e1;border-radius:6px;"></td>
         <td style="padding:8px;"><button type="button" data-remove="${idx}" style="border:none;background:#fee2e2;color:#991b1b;padding:4px 10px;border-radius:6px;cursor:pointer;">Remove</button></td>
       </tr>
     `).join('');
@@ -106,7 +110,7 @@
       }
       resultsEl.innerHTML = rows.map((r, i) => `
         <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:6px;">
-          <div><strong>${r.product_title}</strong> <span style="color:#64748b;">(${r.sku || 'No SKU'}) — $${Number(r.price).toFixed(2)}</span></div>
+          <div><strong>${escHtml(r.product_title)}</strong> <span style="color:#64748b;">(${escHtml(r.sku || 'No SKU')}) — $${Number(r.price).toFixed(2)}</span></div>
           <button type="button" data-pick="${i}" style="padding:6px 12px;background:#008060;color:#fff;border:none;border-radius:6px;cursor:pointer;">+ Add</button>
         </div>
       `).join('');

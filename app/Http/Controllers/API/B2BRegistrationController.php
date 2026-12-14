@@ -193,6 +193,7 @@ class B2BRegistrationController extends Controller
                 'phone' => $validatedData['phone'] ?? null,
                 'address' => $validatedData['address'],
                 'city' => $validatedData['city'],
+                'province' => $validatedData['province'] ?? ($validatedData['state'] ?? null),
                 'zip' => $validatedData['zip'],
                 'country' => $validatedData['country'],
                 'business_document_path' => $filePath,
@@ -483,6 +484,8 @@ class B2BRegistrationController extends Controller
                 'shopify_customer_id' => $customerId
             ]);
 
+            $this->ensureCompanyAdminMember($application, $shopDomain);
+
             Log::info("B2B Application Approved: ID {$id}");
 
             // Notify applicant by email if enabled
@@ -523,6 +526,19 @@ class B2BRegistrationController extends Controller
         $customerId = $this->getShopifyCustomerIdByEmail($application->email, $shopDomain);
 
         if ($customerId) {
+            $existingTags = [];
+            $tagQuery = '
+            query getCustomerTags($id: ID!) {
+              customer(id: $id) {
+                tags
+              }
+            }';
+            $tagRes = $this->queryShopifyGraphQL($tagQuery, ['id' => $customerId], $shopDomain);
+            if ($tagRes['success']) {
+                $existingTags = $tagRes['data']['customer']['tags'] ?? [];
+            }
+            $mergedTags = array_values(array_unique(array_merge($existingTags, ['b2b-approved', 'wholesale'])));
+
             $mutation = '
             mutation customerUpdate($input: CustomerInput!) {
               customerUpdate(input: $input) {
@@ -535,13 +551,23 @@ class B2BRegistrationController extends Controller
                 'id' => $customerId,
                 'firstName' => $application->first_name,
                 'lastName' => $application->last_name,
-                'tags' => ['b2b-approved', 'wholesale'],
+                'tags' => $mergedTags,
                 'note' => "B2B Company: {$application->company_name}" . ($application->tax_id ? " | Tax ID: {$application->tax_id}" : ''),
             ];
             if (!empty($contactMetafields)) {
                 $input['metafields'] = $contactMetafields;
             }
             $res = $this->queryShopifyGraphQL($mutation, ['input' => $input], $shopDomain);
+            $userErrors = $res['data']['customerUpdate']['userErrors'] ?? [];
+            if (!$res['success'] || !empty($userErrors)) {
+                $errMsg = !empty($userErrors)
+                    ? collect($userErrors)->map(fn($e) => $e['message'])->implode(', ')
+                    : ($res['error'] ?? 'Failed to update Shopify customer.');
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Shopify customer update failed: ' . $errMsg,
+                ], 422);
+            }
             $customerId = $res['data']['customerUpdate']['customer']['id'] ?? $customerId;
         } else {
             $mutation = '
@@ -563,6 +589,16 @@ class B2BRegistrationController extends Controller
                 $input['metafields'] = $contactMetafields;
             }
             $res = $this->queryShopifyGraphQL($mutation, ['input' => $input], $shopDomain);
+            $userErrors = $res['data']['customerCreate']['userErrors'] ?? [];
+            if (!$res['success'] || !empty($userErrors)) {
+                $errMsg = !empty($userErrors)
+                    ? collect($userErrors)->map(fn($e) => $e['message'])->implode(', ')
+                    : ($res['error'] ?? 'Failed to create Shopify customer.');
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Shopify customer creation failed: ' . $errMsg,
+                ], 422);
+            }
             $customerId = $res['data']['customerCreate']['customer']['id'] ?? null;
         }
 
@@ -570,6 +606,8 @@ class B2BRegistrationController extends Controller
             'status' => 'Approved',
             'shopify_customer_id' => $customerId ?? $application->shopify_customer_id,
         ]);
+
+        $this->ensureCompanyAdminMember($application, $shopDomain);
 
         app(B2BNotificationService::class)->sendIfEnabled(
             $shopDomain,
@@ -593,6 +631,30 @@ class B2BRegistrationController extends Controller
     }
 
 
+
+    /**
+     * Ensure the approved B2B applicant is registered as an Active Admin in b2b_company_members.
+     */
+    private function ensureCompanyAdminMember(B2BApplication $application, string $shopDomain): void
+    {
+        if (empty($application->email) || empty($application->company_name)) {
+            return;
+        }
+
+        \App\Models\B2BCompanyMember::updateOrCreate(
+            [
+                'shop_domain' => $shopDomain,
+                'company_name' => $application->company_name,
+                'email' => strtolower(trim($application->email)),
+            ],
+            [
+                'name' => trim("{$application->first_name} {$application->last_name}"),
+                'role' => 'Admin',
+                'permissions' => B2BCompanyMemberController::ROLE_DEFAULTS['Admin'],
+                'status' => 'Active',
+            ]
+        );
+    }
 
     /**
      * Assign Location Admin role to the B2B contact

@@ -140,9 +140,13 @@
       const backBtn = document.getElementById('b2b-back-to-list');
       const tabBtns = document.querySelectorAll('.b2b-tab-btn');
 
+      function escHtml(str) {
+        return String(str ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      }
+
       async function fetchQuotes() {
         try {
-          const res = await fetch(`${API_BASE_URL}/api/b2b/quotes?email=${customerEmail}&shop=${shopDomain}`, {
+          const res = await fetch(`${API_BASE_URL}/api/b2b/quotes?email=${encodeURIComponent(customerEmail)}&shop=${encodeURIComponent(shopDomain)}`, {
             headers: { 'ngrok-skip-browser-warning': 'true' }
           });
           const result = await res.json();
@@ -184,18 +188,22 @@
           else if (q.status === 'Sent') { badgeBg = '#dbeafe'; badgeColor = '#1e40af'; }
           else if (q.status === 'Rejected') { badgeBg = '#fee2e2'; badgeColor = '#991b1b'; }
 
+          const isMulti = Array.isArray(q.items) && q.items.length > 1;
+          const totalQty = isMulti ? q.items.reduce((sum, it) => sum + Number(it.quantity || 0), 0) : q.quantity;
+          const priceDisplay = isMulti ? '<span style="color:#64748b;">Multi-item</span>' : `$${parseFloat(q.quoted_price || 0).toFixed(2)} USD`;
+
           tr.innerHTML = `
-            <td style="padding: 16px 8px; font-weight: bold;">Quote ${q.quote_number}</td>
+            <td style="padding: 16px 8px; font-weight: bold;">Quote ${escHtml(q.quote_number)}</td>
             <td style="padding: 16px 8px; color: #64748b;">${new Date(q.created_at).toLocaleDateString()}</td>
-            <td style="padding: 16px 8px;">${q.product_name}</td>
-            <td style="padding: 16px 8px;">$${parseFloat(q.quoted_price).toFixed(2)} USD</td>
-            <td style="padding: 16px 8px;">${q.quantity}</td>
-            <td style="padding: 16px 8px; font-weight: bold;">$${parseFloat(q.subtotal).toFixed(2)} USD</td>
+            <td style="padding: 16px 8px;">${escHtml(q.product_name)}</td>
+            <td style="padding: 16px 8px;">${priceDisplay}</td>
+            <td style="padding: 16px 8px;">${totalQty}</td>
+            <td style="padding: 16px 8px; font-weight: bold;">$${parseFloat(q.subtotal || 0).toFixed(2)} USD</td>
             <td style="padding: 16px 8px;">
-              <span style="padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; background-color: ${badgeBg}; color: ${badgeColor};">${q.status}</span>
+              <span style="padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; background-color: ${badgeBg}; color: ${badgeColor};">${escHtml(q.status)}</span>
             </td>
             <td style="padding: 16px 8px;">
-              <button class="btn-detail" data-id="${q.id}" style="background: #f1f5f9; border: none; border-radius: 4px; padding: 6px 12px; font-weight: 600; cursor: pointer; color: #475569;">Details</button>
+              <button class="btn-detail" data-id="${Number(q.id)}" style="background: #f1f5f9; border: none; border-radius: 4px; padding: 6px 12px; font-weight: 600; cursor: pointer; color: #475569;">Details</button>
             </td>
           `;
           listBody.appendChild(tr);
@@ -229,13 +237,13 @@
 
         itemsContainer.innerHTML = lineItems.map(item => `
           <div style="background: #f8f9fa; border-radius: 8px; padding: 16px; display: flex; gap: 16px; align-items: center;">
-            <img src="${item.image_url || placeholderImg}" alt="${item.product_name}" style="width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid #e2e8f0;">
+            <img src="${escHtml(item.image_url || placeholderImg)}" alt="${escHtml(item.product_name)}" style="width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid #e2e8f0;">
             <div style="flex: 1;">
-              <h4 style="margin: 0; font-size: 16px; font-weight: bold; color: #1a1a1a;">${item.product_name}</h4>
+              <h4 style="margin: 0; font-size: 16px; font-weight: bold; color: #1a1a1a;">${escHtml(item.product_name)}</h4>
               <p style="margin: 4px 0 0 0; font-size: 13px; color: #64748b;">Original: $${parseFloat(item.original_price || 0).toFixed(2)} USD</p>
             </div>
             <div style="text-align: right; font-size: 13px; color: #475569;">
-              <div>Qty: <strong style="color: #1a1a1a;">${item.quantity}</strong></div>
+              <div>Qty: <strong style="color: #1a1a1a;">${Number(item.quantity || 0)}</strong></div>
               <div style="margin-top: 2px;">Quoted: <strong style="color: #1a1a1a;">$${parseFloat(item.quoted_price || 0).toFixed(2)}</strong></div>
               <div style="margin-top: 4px; font-weight: 700; color: #1a1a1a;">$${parseFloat(item.subtotal || (item.quoted_price * item.quantity) || 0).toFixed(2)} USD</div>
             </div>

@@ -159,27 +159,22 @@ export default function QuoteDetailAdmin() {
 
       const res = await quoteService.updateQuote(id, payload);
       if (res && res.success) {
-        shopify.toast.show('Quote saved successfully');
+        shopify.toast.show(statusOverride === 'Sent' ? 'Quote sent to customer' : 'Quote saved successfully');
         fetchQuoteDetails();
+        return true;
       }
+      return false;
     } catch (e) {
       console.error(e);
       alert("Failed to save changes");
+      return false;
     } finally {
       setSaving(false);
     }
   };
 
   const handleSendQuote = async () => {
-    setSaving(true);
-    try {
-      await handleUpdateQuote('Sent');
-      shopify.toast.show('Quote sent to customer');
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setSaving(false);
-    }
+    await handleUpdateQuote('Sent');
   };
 
   if (loading) {
@@ -345,7 +340,7 @@ export default function QuoteDetailAdmin() {
                       <Text variant="bodySm" tone="subdued">{new Date(quote.created_at).toLocaleDateString()}</Text>
                     </InlineStack>
                     <Text variant="bodySm" tone="subdued">
-                      Quote created from form for 1 products for ${parseFloat(quote.subtotal).toFixed(2)} in total.
+                      Quote created from form for {items.length} product(s) for ${parseFloat(quote.subtotal).toFixed(2)} in total.
                     </Text>
                   </BlockStack>
                 </div>

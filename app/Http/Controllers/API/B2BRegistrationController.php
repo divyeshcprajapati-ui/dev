@@ -275,6 +275,14 @@ class B2BRegistrationController extends Controller
                 ->where('id', $id)
                 ->firstOrFail();
 
+            if ($application->status === 'Approved') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'This application has already been approved.',
+                    'data' => $application
+                ], 422);
+            }
+
             // Prepare B2B Company Creation Payload
             $companyName = $application->company_name;
             $firstName = $application->first_name;
@@ -806,6 +814,7 @@ class B2BRegistrationController extends Controller
             $application = B2BApplication::where('shop_domain', $shopDomain)
                 ->where('id', $id)
                 ->firstOrFail();
+
             $application->update(['status' => 'Rejected']);
 
             Log::info("B2B Application Rejected: ID {$id} for shop {$shopDomain}");

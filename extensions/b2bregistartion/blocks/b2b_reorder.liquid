@@ -52,7 +52,13 @@
       try {
         const raw = this.getAttribute('data-items').replace(/,\s*]/g, ']');
         const items = JSON.parse(raw);
-        if (!items.length) return;
+        if (!items.length) {
+          statusEl.style.display = 'block';
+          statusEl.style.background = '#fee2e2';
+          statusEl.style.color = '#991b1b';
+          statusEl.textContent = 'No available items to reorder from this order.';
+          return;
+        }
         const res = await fetch('/cart/add.js', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
